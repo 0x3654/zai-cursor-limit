@@ -1,0 +1,12 @@
+# Only what the extension runs from goes into the vsix. Everything else
+# stays out — including local settings backups that may sit in the worktree
+# (they are gitignored, but a container build does not ask git).
+.vscodeignore
+.gitignore
+.editorconfig
+*.vsix
+.settings-backup-*.json
+test/**
+.github/**
+docs/**
+scripts/**

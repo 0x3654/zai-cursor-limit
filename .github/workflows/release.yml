@@ -17,6 +17,9 @@ jobs:
           node-version: 22
       - run: npm install -g @vscode/vsce
       - run: node --check extension.js
+      # Key resolution (which token goes to z.ai) is unit-tested: a red test
+      # means a red release.
+      - run: node --test
       # Stable asset name so releases/latest/download/... always resolves.
       - run: vsce package -o zai-cursor-limit.vsix
       - uses: softprops/action-gh-release@v2

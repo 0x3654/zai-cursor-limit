@@ -20,6 +20,24 @@ Or grab the vsix manually from
 (or Extensions panel → `…` → *Install from VSIX*). Works in Cursor and any
 VS Code fork ≥ 1.84; zero dependencies, plain JS, no build step.
 
+## API key
+
+No key needs to live in the editor settings. The extension looks for one in
+this order:
+
+1. **Claude Code settings** — `env.ANTHROPIC_AUTH_TOKEN` (or
+   `ANTHROPIC_API_KEY`) from `~/.claude/settings.json`, overridden by the
+   project's `.claude/settings.json` / `settings.local.json`: the same key
+   Claude Code talks to z.ai with.
+2. **Environment** — `ZAI_API_KEY`, or `ANTHROPIC_AUTH_TOKEN` together with
+   `ANTHROPIC_BASE_URL`.
+3. **`zaiCursorLimit.apiKey` setting** — legacy fallback.
+
+Sources 1 and 2 are used only when the matching `ANTHROPIC_BASE_URL` points
+to z.ai (`api.z.ai` or `open.bigmodel.cn`): a token meant for another
+provider is never sent to z.ai. The tooltip shows where the key in use came
+from.
+
 ## What you see
 
 ![status bar with tooltip](docs/screenshot.jpeg)
@@ -33,8 +51,8 @@ A status bar item — `[:] 31%` with the robot face in the level color:
   the level is always computed from the **max** of both windows, even when
   the displayed number is pinned to `5h`/`weekly`
 - hover for the full picture: both percentages, window reset times,
-  used/quota of the weekly window, plan tier, measurement time
-- click refreshes (opens the settings only while the api key is missing); auto-refresh every `refreshSec`
+  used/quota of the weekly window, plan tier, measurement time, key source
+- click refreshes (opens the settings only while no key is found anywhere); auto-refresh every `refreshSec`
   (default 300 s, min 30)
 
 On request failures the bar keeps the most recent data with a warning sign
@@ -52,7 +70,7 @@ ordered green → yellow → red.
 
 | Key | Default | Effect |
 |---|---|---|
-| `zaiCursorLimit.apiKey` | — | API key (the `ANTHROPIC_AUTH_TOKEN` value works) |
+| `zaiCursorLimit.apiKey` | — | legacy fallback, read only when neither Claude Code settings nor the environment carry a key |
 | `zaiCursorLimit.statusbarEnabled` | `true` | indicator in the status bar; off also resets all colors |
 | `zaiCursorLimit.refreshSec` | `300` | refresh interval, sec (min. 30) |
 | `zaiCursorLimit.statusbarMetric` | `max` | which number the bar shows: `max` / `5h` / `weekly` (color always follows the max) |
@@ -95,7 +113,10 @@ derived (tint × 0.85).
 
 ## Build (in a container)
 
+Tests first, then the package:
+
 ```bash
+docker run --rm -v "$PWD":/src:ro -w /src node:22-alpine node --test
 docker run --rm -v "$PWD":/src -w /src node:22-alpine \
   sh -c "npm i -g @vscode/vsce && vsce package -o zai-cursor-limit.vsix"
 ```

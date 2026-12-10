@@ -2,11 +2,14 @@
   "name": "zai-cursor-limit",
   "displayName": "Z.ai Cursor Limit",
   "description": "z.ai GLM Coding Plan quota traffic light: max/5h/weekly percentage in the status bar, colored robot text, per-level title bar tint",
-  "version": "1.0.2",
+  "version": "1.1.0",
   "publisher": "0x3654",
   "license": "MIT",
   "engines": {
     "vscode": "^1.84.0"
+  },
+  "scripts": {
+    "test": "node --test"
   },
   "categories": [
     "Other"
@@ -41,7 +44,7 @@
           "zaiCursorLimit.apiKey": {
             "type": "string",
             "default": "",
-            "description": "API key of the z.ai GLM Coding Plan (works with the key from ANTHROPIC_AUTH_TOKEN)",
+            "description": "Legacy fallback. By default the key is taken from Claude Code settings (env.ANTHROPIC_AUTH_TOKEN with a z.ai ANTHROPIC_BASE_URL), then from the environment (ZAI_API_KEY, ANTHROPIC_AUTH_TOKEN); this setting is used only when neither is present",
             "order": 1
           },
           "zaiCursorLimit.statusbarEnabled": {

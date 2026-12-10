@@ -1,4 +1,5 @@
 const vscode = require('vscode');
+const { resolveApiKey } = require('./key-resolver');
 
 const QUOTA_URL = 'https://api.z.ai/api/monitor/usage/quota/limit';
 const DASHBOARD_URL = 'https://z.ai/manage-apikey/coding-plan/personal/usage';
@@ -266,6 +267,9 @@ function shownPercentage(q) {
 // the most recent numbers) plus its timestamp and the current fetch error.
 let lastGood = null;
 let fetchError = null;
+// Where the key in use came from (shown in the tooltip): Claude Code settings,
+// an environment variable, or the legacy setting.
+let keySource = null;
 /** @type {NodeJS.Timeout|null} fast retry timer while requests fail. */
 let retryTimer = null;
 /** @type {boolean} refresh re-entrancy guard. */
@@ -290,6 +294,7 @@ function render(q) {
   // On failures the tooltip keeps the data and appends the error at the
   // bottom — both what we have and why there is nothing newer.
   const md = tooltipFor(q, lastGood ? lastGood.at : Date.now(), fetchError || undefined);
+  md.appendMarkdown(`\nkey: ${keySource}`);
   if (tintBlocked) {
     md.appendMarkdown('\n\n⚠ color overrides blocked: save the user settings.json');
   }
@@ -310,13 +315,18 @@ function renderNoKey() {
   statusItem.text = '[:] apiKey?';
   statusItem.color = undefined;
   statusItem.backgroundColor = undefined;
-  // Click opens the settings so the key can be pasted right away.
+  // Click opens the settings: the documented sources are files and the
+  // environment, the setting is the only one that has a UI.
   statusItem.command = {
     command: 'workbench.action.openSettings',
     title: 'Open Z.ai Cursor Limit settings',
     arguments: ['@ext:0x3654.zai-cursor-limit'],
   };
-  statusItem.tooltip = 'Z.ai Cursor Limit: set zaiCursorLimit.apiKey in settings';
+  statusItem.tooltip =
+    'Z.ai Cursor Limit: no API key. Looked in:\n' +
+    '• Claude Code settings: env.ANTHROPIC_AUTH_TOKEN with a z.ai ANTHROPIC_BASE_URL (~/.claude/settings.json)\n' +
+    '• env: ZAI_API_KEY or ANTHROPIC_AUTH_TOKEN (+ ANTHROPIC_BASE_URL)\n' +
+    '• setting zaiCursorLimit.apiKey';
   statusItem.show();
 }
 
@@ -337,12 +347,20 @@ async function refresh(manual) {
     return;
   }
 
-  const apiKey = cfg().get('apiKey');
-  if (!apiKey) {
+  // The key comes from Claude Code settings or the environment — the same key
+  // Claude Code uses, no second copy to rotate. zaiCursorLimit.apiKey is only
+  // a legacy fallback (order and the z.ai base URL check: key-resolver.js).
+  const resolved = resolveApiKey({
+    setting: cfg().get('apiKey'),
+    workspaceFolders: (vscode.workspace.workspaceFolders || []).map((f) => f.uri.fsPath),
+  });
+  if (!resolved) {
     renderNoKey();
     await restoreColors();
     return;
   }
+  const apiKey = resolved.key;
+  keySource = resolved.source;
 
   if (inFlight) {
     return;
