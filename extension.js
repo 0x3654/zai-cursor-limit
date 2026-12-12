@@ -1,5 +1,6 @@
 const vscode = require('vscode');
 const { resolveApiKey } = require('./key-resolver');
+const { getJson, assertApiOk } = require('./zai-http');
 
 const QUOTA_URL = 'https://api.z.ai/api/monitor/usage/quota/limit';
 const DASHBOARD_URL = 'https://z.ai/manage-apikey/coding-plan/personal/usage';
@@ -110,21 +111,13 @@ function parseQuota(json) {
   return out;
 }
 
+// node:https under the hood, not the global fetch — zai-http.js says why.
 async function fetchQuota(apiKey) {
-  const ctrl = new AbortController();
-  const t = setTimeout(() => ctrl.abort(), FETCH_TIMEOUT_MS);
-  try {
-    const res = await fetch(QUOTA_URL, {
-      headers: { Authorization: apiKey, 'Accept-Language': 'en-US,en' },
-      signal: ctrl.signal,
-    });
-    if (!res.ok) {
-      throw new Error(`HTTP ${res.status}${res.status === 401 ? ' (invalid key)' : ''}`);
-    }
-    return await res.json();
-  } finally {
-    clearTimeout(t);
-  }
+  const json = await getJson(QUOTA_URL, {
+    headers: { Authorization: apiKey, 'Accept-Language': 'en-US,en' },
+    timeoutMs: FETCH_TIMEOUT_MS,
+  });
+  return assertApiOk(json);
 }
 
 function thresholds() {
@@ -352,7 +345,11 @@ async function refresh(manual) {
   // a legacy fallback (order and the z.ai base URL check: key-resolver.js).
   const resolved = resolveApiKey({
     setting: cfg().get('apiKey'),
-    workspaceFolders: (vscode.workspace.workspaceFolders || []).map((f) => f.uri.fsPath),
+    // Only folders on this machine: a remote window (vscode-remote://) has
+    // no local path behind its fsPath.
+    workspaceFolders: (vscode.workspace.workspaceFolders || [])
+      .filter((f) => f.uri.scheme === 'file')
+      .map((f) => f.uri.fsPath),
   });
   if (!resolved) {
     renderNoKey();

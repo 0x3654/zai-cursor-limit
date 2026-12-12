@@ -110,6 +110,16 @@ derived (tint × 0.85).
 - Color writes survive a dirty `settings.json` (VS Code blocks writes to a
   file with unsaved editor changes): one warning, tooltip marker, retried on
   the next tick.
+- The quota request goes over `node:https` with IPv4-first resolution and a
+  3 s per-address attempt timeout. Node's `fetch` gives the first address
+  250 ms before racing the next one; `api.z.ai` resolves to IPv4 and IPv6,
+  there is usually no IPv6 route, and ~300 ms to the z.ai edge is more than
+  250 ms — every request ended in `ETIMEDOUT` while `curl` to the same URL
+  was fine.
+- HTTP 200 is not a success on its own: `code` in the body is the verdict
+  (401 expired, 1000 deleted). A dead key shows as an error, not as 0%.
+- Runs on the local side (`extensionKind: ui`): in a remote window the key
+  still comes from the local `~/.claude/settings.json`.
 
 ## Build (in a container)
 
